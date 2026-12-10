@@ -574,6 +574,8 @@ def _row_to_run(row: aiosqlite.Row) -> JobRun:
         pipeline_name=spec_dict.get("pipeline_name"),
         pipeline_input=spec_dict.get("pipeline_input"),
         persist_graph=bool(spec_dict.get("persist_graph", False)),
+        coding_input=spec_dict.get("coding_input"),
+        coding_run_id=spec_dict.get("coding_run_id"),
     )
     return JobRun(
         run_id=_uuid.UUID(row["run_id"]),
@@ -631,4 +633,6 @@ def _jobspec_to_dict(spec: JobSpec) -> dict[str, Any]:
         "pipeline_name": spec.pipeline_name,
         "pipeline_input": spec.pipeline_input,
         "persist_graph": spec.persist_graph,
+        "coding_input": spec.coding_input,
+        "coding_run_id": spec.coding_run_id,
     }
