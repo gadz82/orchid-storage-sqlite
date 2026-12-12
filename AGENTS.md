@@ -93,6 +93,13 @@ JSON columns (`agents_used`, `metadata`, `scopes`, `identity`, `spec`,
 performs the `json.dumps` / `json.loads` boundary — callers always see
 Python objects, never strings.
 
+## Coding Job Fields
+
+`event_storage.py` round-trips the additive coding fields on `JobSpec`: `target` (`agent`,
+`pipeline` or `coding`), `coding_input` and `coding_run_id`. Old rows without the columns default
+`target` to `agent` and the coding fields to `None`; existing agent/pipeline shapes are unchanged.
+The populated and `None` round-trips plus the old-row case live in `tests/test_event_storage.py`.
+
 ## Testing
 
 Tests use `:memory:` SQLite databases — no external services.
