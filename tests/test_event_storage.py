@@ -199,6 +199,103 @@ async def test_job_pipeline_spec_round_trip(storage) -> None:
     assert fetched.spec.chat_binding == {"chat_id": "C-1", "on_failure": "silent"}
 
 
+async def test_job_coding_spec_round_trip(storage) -> None:
+    coding_input = {
+        "repo": "orchid-workspace",
+        "task": "fix the failing serializer test",
+        "options": {"depth": 2, "labels": ["storage", "coding"]},
+    }
+    spec = JobSpec(
+        trigger_id="t-code",
+        signal_id=_uuid.uuid4(),
+        agent_name="",
+        prompt="",
+        identity_claim={"mode": "service_account", "name": "coding-bot"},
+        correlation_id="corr",
+        parallelism_key="sa:t-1:coding-bot",
+        target="coding",
+        coding_input=coding_input,
+        coding_run_id="coding-run-123",
+    )
+    run = JobRun(
+        run_id=_uuid.uuid4(),
+        spec=spec,
+        attempt_number=1,
+        status=JobStatus.PENDING,
+        queued_at=_dt.datetime.now(tz=_dt.UTC),
+    )
+    await _seed_signal_for_run(storage, run)
+    await storage.jobs.insert(run)
+
+    fetched = await storage.jobs.get(run.run_id)
+    assert fetched is not None
+    assert fetched.spec.target == "coding"
+    assert fetched.spec.coding_input == coding_input
+    assert fetched.spec.coding_run_id == "coding-run-123"
+
+
+async def test_job_coding_spec_none_fields_round_trip(storage) -> None:
+    spec = JobSpec(
+        trigger_id="t-code-empty",
+        signal_id=_uuid.uuid4(),
+        agent_name="",
+        prompt="",
+        identity_claim={"mode": "service_account", "name": "coding-bot"},
+        correlation_id="corr",
+        parallelism_key="sa:t-1:coding-bot",
+        target="coding",
+        coding_input=None,
+        coding_run_id=None,
+    )
+    run = JobRun(
+        run_id=_uuid.uuid4(),
+        spec=spec,
+        attempt_number=1,
+        status=JobStatus.PENDING,
+        queued_at=_dt.datetime.now(tz=_dt.UTC),
+    )
+    await _seed_signal_for_run(storage, run)
+    await storage.jobs.insert(run)
+
+    fetched = await storage.jobs.get(run.run_id)
+    assert fetched is not None
+    assert fetched.spec.target == "coding"
+    assert fetched.spec.coding_input is None
+    assert fetched.spec.coding_run_id is None
+
+
+async def test_job_coding_target_preserved_exactly(storage) -> None:
+    spec = JobSpec(
+        trigger_id="t-code-exact",
+        signal_id=_uuid.uuid4(),
+        agent_name="",
+        prompt="",
+        identity_claim={"mode": "service_account", "name": "coding-bot"},
+        correlation_id="corr",
+        parallelism_key="sa:t-1:coding-bot",
+        target="coding",
+        coding_input={"nested": {"list": [1, 2, 3], "flag": False}},
+        coding_run_id="coding-run-456",
+    )
+    run = JobRun(
+        run_id=_uuid.uuid4(),
+        spec=spec,
+        attempt_number=1,
+        status=JobStatus.PENDING,
+        queued_at=_dt.datetime.now(tz=_dt.UTC),
+    )
+    await _seed_signal_for_run(storage, run)
+    await storage.jobs.insert(run)
+
+    fetched = await storage.jobs.get(run.run_id)
+    assert fetched is not None
+    assert fetched.spec.target == "coding"
+    assert fetched.spec.pipeline_name is None
+    assert fetched.spec.pipeline_input is None
+    assert fetched.spec.coding_input == {"nested": {"list": [1, 2, 3], "flag": False}}
+    assert fetched.spec.coding_run_id == "coding-run-456"
+
+
 def test_old_job_row_defaults_to_agent_target() -> None:
     now = _dt.datetime.now(tz=_dt.UTC)
     row = {
@@ -235,6 +332,8 @@ def test_old_job_row_defaults_to_agent_target() -> None:
     assert run.spec.pipeline_input is None
     assert run.spec.persist_graph is False
     assert run.spec.proactive_chat is False
+    assert run.spec.coding_input is None
+    assert run.spec.coding_run_id is None
 
 
 async def test_job_unique_constraint_returns_existing(storage) -> None:
